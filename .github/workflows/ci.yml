@@ -1,0 +1,179 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Mínimo privilegio: cada job pide solo lo que necesita
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest --cov=app --cov-report=xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cobertura
+          path: backend/coverage.xml
+
+  frontend:
+    name: Frontend (lint + tipos + build)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+
+  dependencias:
+    name: Dependencias vulnerables (pip-audit + npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: pip-audit
+        working-directory: backend
+        run: |
+          uv export --no-dev --frozen --no-hashes --no-emit-project > requirements-audit.txt
+          uvx pip-audit -r requirements-audit.txt --no-deps --disable-pip
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: npm audit (solo dependencias de producción, nivel alto)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+  secretos:
+    name: Secretos (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sast:
+    name: SAST (SonarQube Cloud + Quality Gate)
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cobertura
+          path: backend
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          # Bloquea el job si el Quality Gate no está en verde
+          args: -Dsonar.qualitygate.wait=true
+
+  imagen:
+    name: Imagen (build + Trivy + SBOM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Construir (sin publicar)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          tags: gym-app:ci
+          outputs: type=docker,dest=${{ runner.temp }}/app.tar
+      - name: Trivy (falla con vulnerabilidades altas o críticas con arreglo disponible)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/app.tar
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          artifact-name: sbom.spdx.json
+          upload-release-assets: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: imagen-app
+          path: ${{ runner.temp }}/app.tar
+          retention-days: 1
+
+  publicar:
+    name: Publicar en GHCR (requiere aprobación)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, dependencias, secretos, sast, imagen]
+    runs-on: ubuntu-latest
+    # Entorno con revisores obligatorios (Settings → Environments → production)
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      imagen: ${{ steps.subir.outputs.imagen }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagen-app
+          path: ${{ runner.temp }}/imagenes
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Subir exactamente la imagen que pasó Trivy
+        id: subir
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          DIR: ${{ runner.temp }}/imagenes
+        run: |
+          destino="ghcr.io/${REPO,,}"
+          docker load -i "$DIR/app.tar"
+          docker tag gym-app:ci "$destino:$SHA"
+          docker tag gym-app:ci "$destino:latest"
+          docker push "$destino:$SHA"
+          docker push "$destino:latest"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$destino:$SHA")
+          echo "imagen=$digest" >> "$GITHUB_OUTPUT"
+          echo "Imagen publicada: \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+  desplegar:
+    name: Desplegar en Render (imagen exacta por digest)
+    needs: publicar
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Disparar el despliegue con el digest aprobado
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          IMAGEN: ${{ needs.publicar.outputs.imagen }}
+        run: |
+          test -n "$HOOK" || { echo "Falta el secreto RENDER_DEPLOY_HOOK"; exit 1; }
+          curl --fail --silent --show-error --max-time 30 -G -X POST --data-urlencode "imgURL=${IMAGEN}" "$HOOK"
+          echo "Desplegado: $IMAGEN" >> "$GITHUB_STEP_SUMMARY"

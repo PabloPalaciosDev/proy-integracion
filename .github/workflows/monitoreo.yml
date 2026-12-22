@@ -1,0 +1,38 @@
+name: Monitoreo
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sondeo:
+    name: Disponibilidad y cabeceras de la URL pública
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar /api/health, HTTPS y cabeceras
+        env:
+          URL: ${{ vars.URL_PUBLICA }}
+        run: |
+          test -n "$URL" || { echo "Define la variable de repositorio URL_PUBLICA (https://...)"; exit 1; }
+          case "$URL" in https://*) ;; *) echo "La URL debe ser https"; exit 1;; esac
+          # Render gratuito tarda en despertar: hasta 5 intentos
+          for i in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --max-time 40 -D cabeceras.txt -o cuerpo.json "$URL/api/health"; then ok=1; break; fi
+            sleep 15
+          done
+          test "${ok:-0}" = 1 || { echo "::error::La aplicación no responde"; exit 1; }
+          grep -q '"estado":"ok"' cuerpo.json || { echo "::error::Respuesta de salud inesperada"; exit 1; }
+          falta=0
+          for h in x-content-type-options x-frame-options referrer-policy content-security-policy strict-transport-security; do
+            grep -qi "^$h:" cabeceras.txt || { echo "::error::Falta la cabecera $h"; falta=1; }
+          done
+          # La PWA debe cargar desde el mismo origen
+          curl --fail --silent --show-error --max-time 40 "$URL/" | grep -qi "<div id=\"root\"" || { echo "::error::La PWA no carga"; falta=1; }
+          # La documentación interactiva no debe estar publicada
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' "$URL/api/docs")
+          test "$code" != 200 || { echo "::error::/api/docs expuesto"; falta=1; }
+          exit $falta
