@@ -14,7 +14,7 @@ export default function Login() {
   return (
     <div className="login">
       <div className="login-logo" aria-hidden>🏋️‍♀️</div>
-      <h1 className="titulo-grande">¡Hora de brillar!</h1>
+      <h1 className="titulo-grande">¡Hora de brillar del Pipeline!</h1>
       <p className="muted">Entra para ver tu entrenamiento de hoy.</p>
       <form onSubmit={enviar} className="form tarjeta">
         <label>
