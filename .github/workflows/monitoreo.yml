@@ -13,7 +13,7 @@ jobs:
     name: Disponibilidad y cabeceras de la URL pública
     runs-on: ubuntu-latest
     steps:
-      - name: Comprobar /api/health, HTTPS y cabeceras
+      - name: Comprobar /health, HTTPS, cabeceras de seguridad y PWA
         env:
           URL: ${{ vars.URL_PUBLICA }}
         run: |
@@ -21,7 +21,7 @@ jobs:
           case "$URL" in https://*) ;; *) echo "La URL debe ser https"; exit 1;; esac
           # Render gratuito tarda en despertar: hasta 5 intentos
           for i in 1 2 3 4 5; do
-            if curl --fail --silent --show-error --max-time 40 -D cabeceras.txt -o cuerpo.json "$URL/api/health"; then ok=1; break; fi
+            if curl --fail --silent --show-error --max-time 40 -D cabeceras.txt -o cuerpo.json "$URL/health"; then ok=1; break; fi
             sleep 15
           done
           test "${ok:-0}" = 1 || { echo "::error::La aplicación no responde"; exit 1; }

@@ -36,8 +36,8 @@ uv run uvicorn app.main:app --reload      # API en http://localhost:8000 (docs: 
 uv run pytest                             # tests
 uv run ruff check .                       # lint
 uv run ruff format .                      # formato
-uv run python -m app.cli crear-usuario --nombre ana --rol atleta
-uv run python -m app.cli cambiar-password --nombre ana
+uv run python -m app.cli crear-usuario --nombre ana --rol atleta   # la contraseña se pide oculta (no hay --password)
+uv run python -m app.cli cambiar-password --nombre ana            # también revoca sus sesiones
 ```
 
 Frontend (desde `frontend/`):
@@ -57,10 +57,13 @@ Antes de dar algo por terminado: `uv run pytest`, `uv run ruff check .`, `npm ru
 
 ```
 backend/app/
-  main.py          app FastAPI, CORS, routers bajo /api, CSRF por Origin, cabeceras, docs solo en desarrollo
-  config.py        Settings (pydantic-settings) + hoy() con zona horaria
+  main.py          app FastAPI, CORS, routers bajo /api, CSRF por Origin, cabeceras, /health, error 500 genérico,
+                   docs solo con ENTORNO=desarrollo
+  config.py        Settings (pydantic-settings) + validar_produccion() (fail secure) + hoy() con zona horaria
+  arranque.py      usuarios iniciales desde ADMIN_*/ATLETA_* (Render gratuito no tiene Shell); nunca sobrescribe
   db.py            engine SQLite, create_all + seed de logros al arrancar
-  auth.py          argon2 (pwdlib), JWT en cookie, dependencias de permisos, rate limiter
+  auth.py          argon2 (pwdlib), JWT en cookie con versión de sesión (logout real), permisos, rate limiter
+                   (por IP y por cuenta, con tope de claves)
   models.py        tablas SQLModel
   schemas.py       DTOs de entrada/salida
   cli.py           crear usuarios / cambiar contraseña (no hay registro público)
@@ -76,7 +79,9 @@ backend/app/
                    + importador (Excel/CSV -> ProgramaIn, sin guardar; plantillas descargables)
 backend/tests/     test_servicios (unitarios), test_auth, test_permisos, test_flujo (integración),
                    test_libre (entrenamiento libre, catálogo, última vez, música), test_migraciones,
-                   test_salud (salud, cifrado, CSRF, auditoría, fuerza bruta), test_estaticos
+                   test_salud (salud, cifrado, CSRF, auditoría, fuerza bruta), test_estaticos, test_importador,
+                   test_controles (logout real, fail secure, usuarios iniciales, CLI, bomba ZIP, límite por cuenta,
+                   error 500, sesiones ajenas)
 frontend/src/
   api/             client.ts (fetch tipado) y types.ts (espejo de schemas.py)
   pages/           Hoy, Semana, Historial, Salud, Perfil, Login, Admin, AdminPrograma, AdminAtleta
@@ -122,7 +127,10 @@ frontend/src/
 - Los textos de salud se guardan cifrados; no los registres en logs (`seguridad._PROHIBIDOS`).
 - Con `COOKIE_SECURE=true` no se publican `/api/docs` ni `/api/openapi.json`.
 - Documentos de entrega en `docs/` y `USO_DE_IA.md`. `docs/03-controles.md` enlaza líneas exactas: si cambias ese código,
-  regenera la tabla y vuelve a fijar los enlaces (`docs/README-evidencias.md`).
+  regenera la tabla y vuelve a fijar los enlaces (`GUIA_CONFIGURACION_Y_DESPLIEGUE.md`, sección 6).
+- Documentos: los de cada check en `docs/` (`01`–`07`, `INFORME.md`, capturas en `docs/evidencias/`, DFD en `docs/img/`);
+  en la raíz: `GUIA_CONFIGURACION_Y_DESPLIEGUE.md`, `SEGURIDAD.md`, `GUION_1_*`, `GUION_2_*` y `USO_DE_IA.md`.
+  Si cambias un control, actualiza también `SEGURIDAD.md` y el total de pruebas citado en los documentos.
 
 ## Reglas de negocio clave
 
@@ -146,4 +154,7 @@ frontend/src/
 - **CSP estricta** (`_CSP` en `app/main.py`, `'self'`, sin `unsafe-inline`): nada de `<script>`/`<style>` en línea, CDNs,
   fuentes o imágenes externas sin añadirlas a la política. Los `style={{...}}` de React sí funcionan (CSSOM).
   Enlaces externos (Spotify) son navegación y no les afecta. La CSP y HSTS solo se envían con `COOKIE_SECURE=true`.
-- La API no arranca con `COOKIE_SECURE=true` si `SECRET_KEY` es la de por defecto o mide < 32 caracteres.
+- **Fail secure:** `ENTORNO` vale `produccion` por defecto y entonces la API no arranca si `COOKIE_SECURE` no es `true` o si
+  `SECRET_KEY` es la de por defecto o mide < 32 caracteres. En local, `backend/.env` necesita `ENTORNO=desarrollo`.
+  Contraseñas iniciales (`ADMIN_PASSWORD`, `ATLETA_PASSWORD`) de ≥ 12 caracteres o tampoco arranca.
+- Monitoreo y Render usan `/health` (también existe `/api/health`).

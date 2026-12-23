@@ -26,6 +26,6 @@ def configurar_logging() -> None:
 _PROHIBIDOS = {"password", "token", "cookie", "notas", "lesiones", "alergias", "condiciones"}
 
 
-def evento(tipo: str, nivel: int = logging.INFO, **campos: Any) -> None:
+def evento(tipo: str, /, nivel: int = logging.INFO, **campos: Any) -> None:
     limpio = {k: v for k, v in campos.items() if k not in _PROHIBIDOS and v is not None}
     logger.log(nivel, json.dumps({"ts": datetime.now(UTC).isoformat(), "evento": tipo, **limpio}, ensure_ascii=False))

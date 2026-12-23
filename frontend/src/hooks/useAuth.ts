@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ApiError, api } from '../api/client'
 import type { Usuario } from '../api/types'
+import { limpiarDatosLocales } from '../almacen'
 
 export function useMe() {
   return useQuery({
@@ -39,6 +40,9 @@ export function useLogout() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api.logout(),
-    onSettled: () => cambiarUsuario(qc, null),
+    onSettled: async () => {
+      await limpiarDatosLocales()
+      cambiarUsuario(qc, null)
+    },
   })
 }

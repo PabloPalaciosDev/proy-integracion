@@ -1,6 +1,5 @@
-# Todo cambio necesita la aprobación de un propietario (ruleset de main: "Require review from Code Owners").
-# Añade aquí a los demás integrantes del equipo (usuarios reales de GitHub) para que se revisen entre sí.
-*                       @PabloPalaciosDev
-/.github/               @PabloPalaciosDev
-/backend/app/auth.py    @PabloPalaciosDev
-/backend/app/cifrado.py @PabloPalaciosDev
+*                       @PabloPalaciosDev @Reynaldo0017 @MyNameIsJhon507
+/.github/               @PabloPalaciosDev @Reynaldo0017 @MyNameIsJhon507
+/backend/app/auth.py    @PabloPalaciosDev @Reynaldo0017 @MyNameIsJhon507
+
+/backend/app/cifrado.py @PabloPalaciosDev @Reynaldo0017 @MyNameIsJhon507

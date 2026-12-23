@@ -145,6 +145,12 @@ def test_csrf_bloquea_origen_ajeno(atleta_client):
     assert r.status_code == 201
 
 
+def test_health_en_la_raiz(client):
+    r = client.get("/health")
+    assert r.status_code == 200 and r.json() == {"estado": "ok"}
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
 def test_cabeceras_de_seguridad(client):
     r = client.get("/api/health")
     assert r.status_code == 200
