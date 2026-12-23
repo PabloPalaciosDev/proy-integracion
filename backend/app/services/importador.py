@@ -36,6 +36,9 @@ MAX_DESCOMPRIMIDO = 20 * 1024 * 1024
 MAX_ENTRADAS_ZIP = 200
 MAX_COLUMNAS = 30
 MAX_ERRORES = 25
+# Mismo tope que ProgramaIn.semanas_total. Se comprueba aquí, antes de usar el valor como límite de un bucle
+# (con 'repetir' se recorren todas las semanas): un número enorme dejaría el proceso ocupado (CWE-606).
+MAX_SEMANAS = 104
 
 COLUMNAS = [
     "semana",
@@ -268,8 +271,8 @@ def interpretar_filas(
                 errores.append(f"Fila {i}: falta 'semana' o 'dia'.")
             continue
         semana_prev, dia_prev = semana, dia
-        if semana < 1 or not 1 <= dia <= 7:
-            errores.append(f"Fila {i}: semana debe ser ≥ 1 y dia entre 1 y 7.")
+        if not 1 <= semana <= MAX_SEMANAS or not 1 <= dia <= 7:
+            errores.append(f"Fila {i}: semana debe estar entre 1 y {MAX_SEMANAS} y dia entre 1 y 7.")
             continue
 
         acumulado = dias.setdefault((semana, dia), _DiaAcumulado(semana=semana, numero_dia=dia))
@@ -319,6 +322,8 @@ def interpretar_filas(
 
     semanas_archivo = sorted({s for s, _ in dias})
     total = semanas_total or max(semanas_archivo)
+    if not 1 <= total <= MAX_SEMANAS:
+        raise ErrorImportacion([f"El programa debe tener entre 1 y {MAX_SEMANAS} semanas."])
     if repetir:
         # Las semanas sin días copian, en ciclo, las semanas que sí trae el archivo
         for s in range(1, total + 1):

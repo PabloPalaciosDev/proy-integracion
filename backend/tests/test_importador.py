@@ -179,3 +179,20 @@ def test_atleta_no_puede_importar(atleta_client):
     )
     assert r.status_code == 403
     assert atleta_client.get("/api/programas/plantilla").status_code == 403
+
+
+# ---------- SonarQube pythonsecurity:S6680: límite de bucle controlado por el usuario ----------
+
+
+def test_semana_enorme_en_el_archivo_se_rechaza_sin_recorrerla():
+    fila = [10**9, 1, "A", "", "", "Sentadilla", 3, 8, 10, "", "", ""]
+    with pytest.raises(ErrorImportacion) as e:
+        interpretar_filas(_filas(fila), "x", repetir=True)
+    assert "entre 1 y 104" in e.value.errores[0]
+
+
+@pytest.mark.parametrize("semanas", [105, 10**9])
+def test_semanas_total_fuera_de_rango_se_rechaza_antes_de_repetir(semanas):
+    fila = [1, 1, "A", "", "", "Sentadilla", 3, 8, 10, "", "", ""]
+    with pytest.raises(ErrorImportacion):
+        interpretar_filas(_filas(fila), "x", semanas_total=semanas, repetir=True)

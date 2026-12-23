@@ -86,7 +86,7 @@ Los enlaces apuntan a las líneas exactas del commit `COMMIT_SHA` (ver la secci�
 | 13 | 3. Control de acceso | Salud: el admin solo lee y cada lectura queda auditada | [routers/salud.py L26-L30](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/routers/salud.py#L26-L30) |
 | 14 | 4. Validación y consultas | Validación de rangos y longitudes con Pydantic (peso 20–400 kg, FC 25–220, dolor 0–10, textos ≤ 1000) | [schemas.py L374-L399](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/schemas.py#L374-L399) |
 | 15 | 4. Validación y consultas | ORM SQLModel: consultas parametrizadas, sin SQL armado con texto | [routers/salud.py L74-L89](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/routers/salud.py#L74-L89) |
-| 16 | 4. Validación y consultas | Importación Excel: límites antes de descomprimir (bomba ZIP) y de filas/columnas | [services/importador.py L146-L153](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/services/importador.py#L146-L153), [services/importador.py L156-L170](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/services/importador.py#L156-L170) |
+| 16 | 4. Validación y consultas | Importación Excel: límites antes de descomprimir (bomba ZIP) y de filas/columnas | [services/importador.py L149-L156](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/services/importador.py#L149-L156), [services/importador.py L159-L173](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/services/importador.py#L159-L173) |
 | 17 | 4. Validación y consultas | Archivos estáticos: sin salir de la carpeta (`../`) ni tapar `/api` | [estaticos.py L11-L36](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/estaticos.py#L11-L36) |
 | 18 | 5. CSRF y límite de intentos | **CSRF**: rechaza métodos con efecto cuyo `Origin` no es el propio o con `Sec-Fetch-Site: cross-site`; CORS acotado | [main.py L39-L45](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/main.py#L39-L45), [main.py L73-L98](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/main.py#L73-L98) |
 | 19 | 5. CSRF y límite de intentos | **Límite de intentos**: 5 por minuto por IP **y** por cuenta; 429 y evento de seguridad | [auth.py L131-L162](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/auth.py#L131-L162), [routers/auth.py L21-L49](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/app/routers/auth.py#L21-L49) |
@@ -113,7 +113,7 @@ Se ejecutan en el job `Backend (ruff + pytest)` del pipeline en cada pull reques
 | [test_controles.py](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/tests/test_controles.py) | Logout real (revocación en todos los dispositivos), configuración insegura que no arranca, usuarios iniciales, CLI sin contraseña en argumentos, bomba ZIP, límite por cuenta, error 500 genérico, acceso por objeto a sesiones de entrenamiento (404 a otro usuario). |
 | [test_estaticos.py](https://github.com/PabloPalaciosDev/proy-integracion/blob/COMMIT_SHA/backend/tests/test_estaticos.py) | La PWA no permite recorrer directorios ni tapa la API. |
 
-Total: 141 pruebas en verde al cierre de este documento.
+Total: 144 pruebas en verde al cierre de este documento.
 
 ---
 

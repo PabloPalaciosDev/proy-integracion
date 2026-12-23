@@ -61,13 +61,15 @@ def test_produccion_exige_secret_key():
 
     from app.config import Settings
 
+    # entorno explícito: la prueba no debe depender del backend/.env de quien la ejecuta
+    prod = "produccion"
     with pytest.raises(RuntimeError):
-        Settings(cookie_secure=True, secret_key="cambia-esto-en-produccion").validar_produccion()
+        Settings(entorno=prod, cookie_secure=True, secret_key="cambia-esto-en-produccion").validar_produccion()
     with pytest.raises(RuntimeError):
-        Settings(cookie_secure=True, secret_key="corta").validar_produccion()
-    Settings(cookie_secure=True, secret_key="x" * 40).validar_produccion()
+        Settings(entorno=prod, cookie_secure=True, secret_key="corta").validar_produccion()
+    Settings(entorno=prod, cookie_secure=True, secret_key="x" * 40).validar_produccion()
     Settings(entorno="desarrollo", cookie_secure=False).validar_produccion()  # desarrollo local explícito
     with pytest.raises(RuntimeError):  # H01: sin declarar desarrollo, http no se permite
-        Settings(cookie_secure=False).validar_produccion()
+        Settings(entorno=prod, cookie_secure=False).validar_produccion()
     with pytest.raises(RuntimeError):
-        Settings(cookie_secure=False, secret_key="").validar_produccion()
+        Settings(entorno=prod, cookie_secure=False, secret_key="").validar_produccion()

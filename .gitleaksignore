@@ -1,0 +1,7 @@
+# Falsos positivos revisados por el equipo. Cada línea ignora UN hallazgo concreto (commit:archivo:regla:línea),
+# nunca una regla entera. Antes de añadir una huella, comprobar que el valor no es un secreto real.
+#
+# Contraseña de prueba ficticia ("clave-sin-nombre-1") en un test que comprueba que la app no arranca con una
+# configuración incompleta. No es una credencial de ningún sistema. Corregido en el commit siguiente: el test ya
+# no usa un literal con aspecto de contraseña.
+d0a4b82af5b21347264a443f656e1e628a477c9e:backend/tests/test_controles.py:generic-api-key:119

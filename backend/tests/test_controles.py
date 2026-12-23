@@ -115,9 +115,8 @@ def test_sin_variables_no_crea_nada(engine):
     assert arranque.crear_usuarios_iniciales(_settings(), engine) == []
 
 
-@pytest.mark.parametrize(
-    "kw", [{"admin_usuario": "coach", "admin_password": "corta"}, {"admin_password": "clave-sin-nombre-1"}]
-)
+# Contraseñas de prueba ficticias, construidas para no parecer un secreto real (Gitleaks, regla generic-api-key)
+@pytest.mark.parametrize("kw", [{"admin_usuario": "coach", "admin_password": "x" * 4}, {"admin_password": "x" * 14}])
 def test_usuario_inicial_mal_configurado_detiene_el_arranque(engine, kw):
     with pytest.raises(RuntimeError):
         arranque.crear_usuarios_iniciales(_settings(**kw), engine)
