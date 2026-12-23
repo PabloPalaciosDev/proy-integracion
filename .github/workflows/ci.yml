@@ -159,7 +159,11 @@ jobs:
           docker tag gym-app:ci "$destino:latest"
           docker push "$destino:$SHA"
           docker push "$destino:latest"
-          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$destino:$SHA")
+          # Solo el digest que asignó GHCR: la imagen cargada también trae uno local (gym-app@sha256:...),
+          # que Render no puede descargar.
+          digest=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$destino:$SHA" \
+            | grep -m1 "^$destino@sha256:" || true)
+          test -n "$digest" || { echo "No se obtuvo el digest de $destino"; exit 1; }
           echo "imagen=$digest" >> "$GITHUB_OUTPUT"
           echo "Imagen publicada: \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
 
