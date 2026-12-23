@@ -101,6 +101,18 @@ colaboradores, seguridad del repositorio, secretos y variables, entorno `product
 
 ---
 
+### 4.1 Los controles bloquearon el primer PR (#12)
+
+El primer PR (`feat/primera-entrega` → `main`) falló en dos checks obligatorios y el ruleset impidió fusionarlo:
+
+| Check | Qué detectó | Cómo se resolvió (sin desactivar el control) |
+|---|---|---|
+| `Secretos (Gitleaks)` | Regla `generic-api-key` en `backend/tests/test_controles.py:119` (commit `d0a4b82`): la contraseña **ficticia** de una prueba (`"clave-sin-nombre-1"`) | Revisado por el equipo: no es una credencial de ningún sistema. El test ya no usa un literal con aspecto de contraseña, y se añadió `.gitleaksignore` con la **huella exacta** de ese hallazgo (commit:archivo:regla:línea), no con la regla entera, porque el commit sigue en el historial que Gitleaks revisa. Cualquier otro secreto sigue bloqueando. |
+| `SAST (SonarQube Cloud + Quality Gate)` | Vulnerabilidad `pythonsecurity:S6680` (límite de bucle controlado por el usuario) → calificación de seguridad D | Corregido en el código: ver `docs/04-sast.md`, hallazgo 1. |
+
+**📸 CAPTURA:** `docs/evidencias/05-pr-bloqueado.png`: el PR #12 con los dos checks en rojo y *Merging is
+blocked*. Sirve como la captura de "PR bloqueado por un check en rojo".
+
 ## 5. Evidencias
 
 | # | Evidencia (guía) | Enlace / archivo |

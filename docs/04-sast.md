@@ -57,13 +57,20 @@ ruleset de `main` exige este check para fusionar un pull request.
 Pasos detallados de creación: [GUIA_CONFIGURACION_Y_DESPLIEGUE.md](../GUIA_CONFIGURACION_Y_DESPLIEGUE.md), sección 3.
 
 ### 2.1 Condiciones del Quality Gate
-✍️ COMPLETAR copiando las condiciones del gate asignado al proyecto (SonarQube Cloud → proyecto →
-*Project Settings → Quality Gate*):
+Condiciones del gate asignado al proyecto, tal como las devuelve SonarQube Cloud
+(`api/qualitygates/project_status` del PR #12):
 
-| Métrica (código nuevo) | Operador | Valor |
+| Métrica (código nuevo) | Falla si | Valor en el PR #12 (primer análisis) |
 |---|---|---|
-| ✍️ | | |
-| ✍️ | | |
+| Calificación de seguridad (*Security rating*) | peor que **A** | **D** ❌ (1 vulnerabilidad: hallazgo 1) |
+| Calificación de fiabilidad (*Reliability rating*) | peor que **A** | A ✔ |
+| Calificación de mantenibilidad (*Maintainability rating*) | peor que **A** | A ✔ |
+| Cobertura | < **80 %** | 97,2 % ✔ |
+| Líneas duplicadas | > **3 %** | 0,0 % ✔ |
+| *Security Hotspots* revisados | < **100 %** | 100 % ✔ |
+
+El gate **falló** en el primer análisis y el job `SAST` bloqueó el PR (`QUALITY GATE STATUS: FAILED`, código de
+salida 3): el control funciona. Se corrigió el código (hallazgo 1), no la condición.
 
 **📸 CAPTURA:** `docs/evidencias/04-quality-gate.png`: vista *Overview* del proyecto con el Quality Gate en
 verde (*Passed*).
@@ -102,19 +109,47 @@ La guía pide **al menos 3 hallazgos reales de SonarQube**, con el antes y el de
 severidad, enlace al issue, fragmento de código antes, fragmento después, enlace al commit o PR de la corrección
 y captura del issue cerrado.
 
-### Hallazgo 1 — ✍️ COMPLETAR (regla, severidad)
-- **Issue en SonarQube:** ✍️ enlace
+### Hallazgo 1 — `pythonsecurity:S6680`: límite de bucle controlado por el usuario (vulnerabilidad, CRITICAL)
+- **Qué reportó:** *"Unchecked Input For Loop Condition via HTML form field in importador.interpretar_filas()"*,
+  en `backend/app/services/importador.py`. Impacto en seguridad: **alto**. Es lo que puso la calificación de
+  seguridad en **D** y falló el Quality Gate.
+- **CWE:** [CWE-606](https://cwe.mitre.org/data/definitions/606.html) (entrada no comprobada como condición de
+  bucle) → consumo de recursos (CWE-400). OWASP A10/A06.
+- **Issue en SonarQube:** <https://sonarcloud.io/project/issues?id=PabloPalaciosDev_proy-integracion&pullRequest=12&rules=pythonsecurity%3AS6680>
+- **Flujo detectado (análisis de *taint*):** el campo de formulario `semanas_total` entra en `interpretar_filas`
+  (línea 237) → se asigna a `total` (321) → se usa como límite de `range(1, total + 1)` (324).
 - **Antes:**
   ```python
-  # ✍️ fragmento original
+  if semana < 1 or not 1 <= dia <= 7:          # la semana del archivo no tenía máximo
+      errores.append(f"Fila {i}: semana debe ser ≥ 1 y dia entre 1 y 7.")
+  ...
+  total = semanas_total or max(semanas_archivo)
+  if repetir:
+      for s in range(1, total + 1):           # total sin comprobar
   ```
 - **Después:**
   ```python
-  # ✍️ fragmento corregido
+  MAX_SEMANAS = 104  # mismo tope que ProgramaIn.semanas_total
+  ...
+  if not 1 <= semana <= MAX_SEMANAS or not 1 <= dia <= 7:
+      errores.append(f"Fila {i}: semana debe estar entre 1 y {MAX_SEMANAS} y dia entre 1 y 7.")
+  ...
+  total = semanas_total or max(semanas_archivo)
+  if not 1 <= total <= MAX_SEMANAS:
+      raise ErrorImportacion([f"El programa debe tener entre 1 y {MAX_SEMANAS} semanas."])
   ```
-- **Por qué era un problema / qué se hizo:** ✍️
-- **Commit / PR:** ✍️ enlace
-- **📸 CAPTURA:** `docs/evidencias/04-hallazgo-1.png`
+- **Por qué era un problema:** el router ya limitaba el campo de formulario (`Form(ge=1, le=104)`), pero la
+  función del servicio no lo comprobaba, y `total` también podía salir del **archivo** (`max(semanas_archivo)`),
+  donde la semana no tenía máximo. Un Excel con `semana = 1000000000` y la opción *repetir* hacía que el bucle diera
+  mil millones de vueltas **antes** de que `ProgramaIn` validara el máximo de 104: el único proceso del servidor
+  quedaba ocupado (denegación de servicio). Requiere rol admin, pero es un fallo real que la revisión manual del
+  Check 2 no vio.
+- **Qué se hizo:** validar el valor en el propio servicio, antes de usarlo como límite (defensa en profundidad:
+  no depender solo de la validación del router).
+- **Pruebas:** `test_semana_enorme_en_el_archivo_se_rechaza_sin_recorrerla` y
+  `test_semanas_total_fuera_de_rango_se_rechaza_antes_de_repetir` (`backend/tests/test_importador.py`).
+- **Commit / PR:** PR #12 — ✍️ enlace al commit de la corrección
+- **📸 CAPTURA:** `docs/evidencias/04-hallazgo-1.png` (el issue en el PR #12 y, tras el nuevo análisis, cerrado)
 
 ### Hallazgo 2 — ✍️ COMPLETAR
 (misma estructura)

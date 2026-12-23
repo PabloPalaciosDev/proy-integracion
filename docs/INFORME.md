@@ -34,7 +34,7 @@ aprobación manual.
 |---|---|---|
 | 1 | DFD con 4 fronteras de confianza y 25 amenazas STRIDE | [01-modelo-de-amenazas.md](01-modelo-de-amenazas.md) |
 | 2 | OWASP Top 10:2025 completo; 10 hallazgos con CWE y CVSS v3.1 | [02-analisis-de-vulnerabilidades.md](02-analisis-de-vulnerabilidades.md) |
-| 3 | 27 controles enlazados a su código; 141 pruebas | [03-controles.md](03-controles.md) |
+| 3 | 27 controles enlazados a su código; 144 pruebas | [03-controles.md](03-controles.md) |
 | 4 | SonarQube Cloud con Quality Gate bloqueante | [04-sast.md](04-sast.md) |
 | 5 | Pipeline de 8 jobs con todos los controles de la guía | [05-pipeline.md](05-pipeline.md) |
 | 6 | Render con despliegue por digest y matriz de responsabilidad | [06-nube.md](06-nube.md) |
