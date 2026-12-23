@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app import estaticos, seguridad
+from app import arranque, estaticos, seguridad
 from app.config import get_settings
 from app.db import crear_tablas
 from app.routers import auth, catalogo, programas, progreso, salud, sesiones
@@ -19,6 +19,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     get_settings().validar_produccion()
     seguridad.configurar_logging()
     crear_tablas()
+    arranque.crear_usuarios_iniciales(get_settings())
     yield
 
 
@@ -28,10 +29,10 @@ app = FastAPI(
     title="Gym App API",
     version="0.1.0",
     description="API de la app gamificada de gimnasio. Autenticación por cookie HttpOnly.",
-    # La documentación interactiva solo en desarrollo (COOKIE_SECURE=false): en producción no se publica
-    docs_url=None if settings.cookie_secure else "/api/docs",
+    # La documentación interactiva solo con ENTORNO=desarrollo: en producción no se publica
+    docs_url="/api/docs" if settings.es_desarrollo else None,
     redoc_url=None,
-    openapi_url=None if settings.cookie_secure else "/api/openapi.json",
+    openapi_url="/api/openapi.json" if settings.es_desarrollo else None,
     lifespan=lifespan,
 )
 
@@ -52,8 +53,10 @@ def salud() -> dict[str, str]:
     return {"estado": "ok"}
 
 
-@app.get("/api/health", tags=["sistema"], summary="Healthcheck (alias en inglés para el monitoreo)")
+@app.get("/health", tags=["sistema"], summary="Healthcheck para el monitoreo (paso 8 de la guía)")
+@app.get("/api/health", tags=["sistema"], summary="Healthcheck (mismo contenido bajo /api)")
 def health() -> dict[str, str]:
+    # Sin datos internos: ni versión, ni base de datos, ni configuración
     return {"estado": "ok"}
 
 

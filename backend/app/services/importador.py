@@ -15,8 +15,10 @@ El resultado es un `ProgramaIn` sin guardar: el admin lo revisa en el editor ant
 
 import csv
 import io
+import itertools
 import re
 import unicodedata
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, time
 
@@ -29,6 +31,10 @@ from app.schemas import DiaIn, EjercicioIn, ProgramaIn
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_FILAS = 2000
+# Un .xlsx es un ZIP: se limita lo que ocuparía descomprimido antes de abrirlo (bomba de descompresión)
+MAX_DESCOMPRIMIDO = 20 * 1024 * 1024
+MAX_ENTRADAS_ZIP = 200
+MAX_COLUMNAS = 30
 MAX_ERRORES = 25
 
 COLUMNAS = [
@@ -137,14 +143,30 @@ def leer_csv(contenido: bytes) -> list[list[str]]:
     return [[c.strip() for c in fila] for fila in csv.reader(io.StringIO(texto), delimiter=delimitador)]
 
 
+def _verificar_zip(contenido: bytes) -> None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+            entradas = z.infolist()
+    except zipfile.BadZipFile as e:
+        raise ErrorImportacion(["No se pudo abrir el Excel. ¿Es un archivo .xlsx válido?"]) from e
+    if len(entradas) > MAX_ENTRADAS_ZIP or sum(e.file_size for e in entradas) > MAX_DESCOMPRIMIDO:
+        raise ErrorImportacion(["El Excel es demasiado grande una vez descomprimido."])
+
+
 def leer_xlsx(contenido: bytes) -> list[list[str]]:
+    _verificar_zip(contenido)
     try:
         libro = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
     except Exception as e:  # archivo corrupto o que no es xlsx
         raise ErrorImportacion(["No se pudo abrir el Excel. ¿Es un archivo .xlsx válido?"]) from e
     hoja = libro["Programa"] if "Programa" in libro.sheetnames else libro.worksheets[0]
-    filas = [[_celda_a_texto(c) for c in fila] for fila in hoja.iter_rows(values_only=True)]
+    # Se materializan como máximo LIMITE filas (margen para filas vacías) y MAX_COLUMNAS columnas
+    limite = MAX_FILAS * 2 + 1
+    filas_iter = hoja.iter_rows(values_only=True, max_col=MAX_COLUMNAS)
+    filas = [[_celda_a_texto(c) for c in fila] for fila in itertools.islice(filas_iter, limite + 1)]
     libro.close()
+    if len(filas) > limite:
+        raise ErrorImportacion([f"Demasiadas filas (máximo {MAX_FILAS})."])
     return filas
 
 

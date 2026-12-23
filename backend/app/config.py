@@ -1,7 +1,7 @@
 """Configuración por variables de entorno (pydantic-settings).
 
 Se lee de variables de entorno y, si existe, de `backend/.env` (desarrollo).
-En Docker las variables llegan desde el `.env` de la raíz vía `env_file`.
+En Render (imagen Docker) las variables llegan como variables de entorno del servicio.
 """
 
 from datetime import date, datetime
@@ -20,10 +20,14 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # "produccion" (por defecto, lo más seguro) o "desarrollo". Solo en desarrollo se permite http,
+    # una SECRET_KEY corta y la documentación interactiva de la API.
+    entorno: str = "produccion"
+
     # Seguridad
     secret_key: str = SECRET_KEY_POR_DEFECTO
     jwt_algoritmo: str = "HS256"
-    jwt_expira_minutos: int = 60 * 24 * 30  # 30 días: app personal en el móvil
+    jwt_expira_minutos: int = 60 * 24 * 7  # 7 días; en Render se fija con JWT_EXPIRA_MINUTOS
     cookie_nombre: str = "gym_session"
     # Secure=True en producción. Solo se desactiva en desarrollo local (http).
     cookie_secure: bool = True
@@ -41,6 +45,12 @@ class Settings(BaseSettings):
     # Base de datos
     database_url: str = "sqlite:///./data/gym.db"
 
+    # Usuarios iniciales (Render gratuito no tiene Shell). Solo se crean si no existen; nunca se sobrescriben.
+    admin_usuario: str = ""
+    admin_password: str = ""
+    atleta_usuario: str = ""
+    atleta_password: str = ""
+
     # Rate limit de /auth/login: intentos por ventana (segundos) e IP
     login_max_intentos: int = 5
     login_ventana_seg: int = 60
@@ -48,14 +58,22 @@ class Settings(BaseSettings):
     # Zona horaria para calcular "hoy" y las semanas
     zona_horaria: str = "UTC"
 
+    @property
+    def es_desarrollo(self) -> bool:
+        return self.entorno.strip().lower() == "desarrollo"
+
     def validar_produccion(self) -> None:
-        """Con cookie Secure (producción) exige una SECRET_KEY propia y larga. Nunca vacía."""
+        """Falla al arrancar con una configuración insegura. Solo ENTORNO=desarrollo relaja las reglas."""
         if not self.secret_key.strip():
-            raise RuntimeError("SECRET_KEY está vacía. Defínela en el .env.")
-        if self.cookie_secure and (self.secret_key == SECRET_KEY_POR_DEFECTO or len(self.secret_key) < 32):
-            raise RuntimeError(
-                "Configura SECRET_KEY (mínimo 32 caracteres) en el .env antes de arrancar en producción."
-            )
+            raise RuntimeError("SECRET_KEY está vacía. Defínela en las variables de entorno.")
+        if self.es_desarrollo:
+            return
+        if self.entorno.strip().lower() != "produccion":
+            raise RuntimeError("ENTORNO debe ser 'produccion' o 'desarrollo'.")
+        if not self.cookie_secure:
+            raise RuntimeError("En producción COOKIE_SECURE debe ser true (cookie solo por HTTPS).")
+        if self.secret_key == SECRET_KEY_POR_DEFECTO or len(self.secret_key) < 32:
+            raise RuntimeError("Configura SECRET_KEY (mínimo 32 caracteres) antes de arrancar en producción.")
 
     @property
     def cors_origins(self) -> list[str]:

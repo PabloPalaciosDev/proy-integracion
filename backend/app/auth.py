@@ -43,9 +43,10 @@ def autenticar(session: Session, nombre: str, password: str) -> Usuario | None:
     return usuario
 
 
-def crear_token(usuario_id: int, settings: Settings) -> str:
+def crear_token(usuario: Usuario, settings: Settings) -> str:
     exp = datetime.now(UTC) + timedelta(minutes=settings.jwt_expira_minutos)
-    payload = {"sub": str(usuario_id), "exp": exp}
+    # "ver": versión de sesión del usuario; al cerrar sesión sube y el token deja de valer (logout real)
+    payload = {"sub": str(usuario.id), "ver": usuario.sesion_version or 0, "exp": exp}
     return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algoritmo)
 
 
@@ -81,17 +82,28 @@ def usuario_actual(request: Request, session: SessionDep, settings: SettingsDep)
     if not token:
         raise no_auth
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algoritmo])
+        payload = jwt.decode(
+            token, settings.secret_key, algorithms=[settings.jwt_algoritmo], options={"require": ["exp", "sub"]}
+        )
         usuario_id = int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        version = int(payload.get("ver", 0))
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         raise no_auth from None
     usuario = session.get(Usuario, usuario_id)
-    if usuario is None:
+    # Token revocado: emitido antes del último cierre de sesión o cambio de contraseña
+    if usuario is None or version != (usuario.sesion_version or 0):
         raise no_auth
     return usuario
 
 
 UsuarioDep = Annotated[Usuario, Depends(usuario_actual)]
+
+
+def revocar_sesiones(session: Session, usuario: Usuario) -> None:
+    """Invalida todos los JWT del usuario (en todos sus dispositivos)."""
+    usuario.sesion_version = (usuario.sesion_version or 0) + 1
+    session.add(usuario)
+    session.commit()
 
 
 def requiere_admin(usuario: UsuarioDep) -> Usuario:
@@ -117,7 +129,9 @@ def resolver_usuario_objetivo(usuario: Usuario, usuario_id: int | None, session:
 
 
 class RateLimiter:
-    """Rate limit en memoria por clave (IP). Suficiente para un solo proceso."""
+    """Rate limit en memoria por clave (IP o cuenta). Suficiente para un solo proceso."""
+
+    MAX_CLAVES = 10_000  # tope de memoria: claves inventadas en masa no agotan la RAM
 
     def __init__(self) -> None:
         self._intentos: dict[str, deque[float]] = defaultdict(deque)
@@ -126,6 +140,8 @@ class RateLimiter:
     def permitir(self, clave: str, maximo: int, ventana_seg: int) -> bool:
         ahora = time.monotonic()
         with self._lock:
+            if len(self._intentos) > self.MAX_CLAVES:
+                self._purgar(ahora, ventana_seg)
             cola = self._intentos[clave]
             while cola and ahora - cola[0] > ventana_seg:
                 cola.popleft()
@@ -133,6 +149,10 @@ class RateLimiter:
                 return False
             cola.append(ahora)
             return True
+
+    def _purgar(self, ahora: float, ventana_seg: int) -> None:
+        for k in [k for k, c in self._intentos.items() if not c or ahora - c[-1] > ventana_seg]:
+            del self._intentos[k]
 
     def limpiar(self, clave: str | None = None) -> None:
         with self._lock:

@@ -25,7 +25,15 @@ condiciones médicas: los datos que más merecen protección. **Solo datos ficti
 | 7 — Monitoreo e incidente | [.github/workflows/monitoreo.yml](.github/workflows/monitoreo.yml) · [docs/07-incidente.md](docs/07-incidente.md) |
 | 8 — Informe final | [docs/INFORME.md](docs/INFORME.md) |
 
-Capturas en [docs/evidencias/](docs/evidencias/).
+Capturas en [docs/evidencias/](docs/evidencias/) (lista completa y cómo obtenerlas: guía de configuración, sección 8).
+
+| Documento de apoyo | Para qué |
+|---|---|
+| [GUIA_CONFIGURACION_Y_DESPLIEGUE.md](GUIA_CONFIGURACION_Y_DESPLIEGUE.md) | Paso a paso: GitHub (ruleset, `production`, secretos), SonarQube Cloud, Render, primer despliegue, capturas |
+| [SEGURIDAD.md](SEGURIDAD.md) | Todos los controles de seguridad de la aplicación y del pipeline, por capa |
+| [GUION_1_PROPUESTA_Y_MODELO_DE_AMENAZAS.md](GUION_1_PROPUESTA_Y_MODELO_DE_AMENAZAS.md) | Defensa, primera mitad: propuesta, arquitectura, STRIDE, datos y protección |
+| [GUION_2_OWASP_TOP10.md](GUION_2_OWASP_TOP10.md) | Defensa, segunda mitad: OWASP Top 10, hallazgos, demostración en vivo |
+| [USO_DE_IA.md](USO_DE_IA.md) | Declaración del uso de agentes de IA (sección C de la guía) |
 
 ---
 
@@ -43,9 +51,9 @@ uv sync                     # instala dependencias
 
 # Configuración de desarrollo (cookie sin Secure porque es http)
 Copy-Item ..\.env.example .env
-notepad .env                # pon COOKIE_SECURE=false y una SECRET_KEY cualquiera
+notepad .env                # pon ENTORNO=desarrollo, COOKIE_SECURE=false y una SECRET_KEY cualquiera
 
-# Crear usuarios (te pide la contraseña, mínimo 8 caracteres)
+# Crear usuarios (te pide la contraseña oculta, mínimo 8 caracteres; no se acepta como argumento)
 uv run python -m app.cli crear-usuario --nombre admin --rol admin
 uv run python -m app.cli crear-usuario --nombre ana --rol atleta
 
@@ -88,7 +96,7 @@ npm run build
 
 ```powershell
 docker build -t proy-integracion .
-docker run --rm -p 8000:8000 -e COOKIE_SECURE=false -e SECRET_KEY=una-clave-local-de-al-menos-32-caracteres proy-integracion
+docker run --rm -p 8000:8000 -e ENTORNO=desarrollo -e COOKIE_SECURE=false -e SECRET_KEY=clave-local -e ADMIN_USUARIO=admin -e ADMIN_PASSWORD=admin-demo-1234 -e ATLETA_USUARIO=ana -e ATLETA_PASSWORD=atleta-demo-1234 proy-integracion
 # http://localhost:8000 (PWA y API en el mismo origen)
 ```
 
@@ -151,10 +159,11 @@ Hay un archivo de ejemplo (datos ficticios) en [`ejemplos/programa-1-semana.csv`
 ## Despliegue
 
 Lo hace el pipeline: ver [docs/05-pipeline.md](docs/05-pipeline.md) y [docs/06-nube.md](docs/06-nube.md).
+Configuración inicial de GitHub, SonarQube Cloud y Render: [GUIA_CONFIGURACION_Y_DESPLIEGUE.md](GUIA_CONFIGURACION_Y_DESPLIEGUE.md).
 
 ## API
 
-Todo bajo `/api`. Documentación interactiva en `/api/docs` **solo en desarrollo** (`COOKIE_SECURE=false`).
+Todo bajo `/api`. Documentación interactiva en `/api/docs` **solo en desarrollo** (`ENTORNO=desarrollo`).
 
 | Método | Ruta | Quién |
 |---|---|---|

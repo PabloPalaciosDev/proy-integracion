@@ -20,3 +20,22 @@ export function escribirLS(k: string, v: unknown) {
     /* almacenamiento no disponible */
   }
 }
+
+/**
+ * Al cerrar sesión: borra los borradores locales y la caché offline de respuestas de la API, para que
+ * otra persona en el mismo dispositivo no vea ni herede datos de la cuenta anterior.
+ */
+export async function limpiarDatosLocales(): Promise<void> {
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith('gym-')) localStorage.removeItem(k)
+    }
+  } catch {
+    /* almacenamiento no disponible */
+  }
+  try {
+    if ('caches' in window) await caches.delete('api-offline')
+  } catch {
+    /* Cache Storage no disponible */
+  }
+}

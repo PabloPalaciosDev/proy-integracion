@@ -31,6 +31,8 @@ class Usuario(SQLModel, table=True):
     nombre: str = Field(unique=True, index=True)
     password_hash: str
     rol: Rol = Field(default=Rol.atleta)
+    # Se incrementa al cerrar sesión o cambiar la contraseña: invalida todos los JWT emitidos antes
+    sesion_version: int = 0
 
 
 class Programa(SQLModel, table=True):
