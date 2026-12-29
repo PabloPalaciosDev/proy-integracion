@@ -9,7 +9,7 @@ COPY frontend/ ./
 RUN npm run build && chmod -R a+rX,go-w dist
 
 # Misma versión menor que backend/.python-version
-FROM python:3.12-slim
+FROM python:3.15-slim
 COPY --from=ghcr.io/astral-sh/uv:0.13.4 /uv /usr/local/bin/uv
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
